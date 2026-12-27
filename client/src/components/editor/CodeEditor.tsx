@@ -7,10 +7,14 @@ import Editor, { OnMount } from '@monaco-editor/react';
 import { useEditorStore } from '../../stores/editorStore';
 import { useCollaboration } from '../../hooks/useCollaboration';
 import CollaborationStatus from '../collaboration/CollaborationStatus';
-import ParticipantList from '../collaboration/ParticipantList';
 import { Save, Wifi } from 'lucide-react';
 import { Button } from '../ui/Button';
 import * as collaborationService from '../../services/collaboration.service';
+import {
+  EDITOR_LANGUAGES,
+  inferLanguageFromFilename,
+  registerLanguageSnippets,
+} from '../../utils/monacoSnippets';
 
 interface CodeEditorProps {
   projectId: string;
@@ -19,17 +23,22 @@ interface CodeEditorProps {
   language?: string;
   initialContent: string;
   version: number;
+  onLanguageChange?: (language: string) => void;
 }
 
 export default function CodeEditor({
   projectId,
   fileId,
   fileName,
-  language = 'javascript',
+  language,
   initialContent,
+  onLanguageChange,
 }: CodeEditorProps) {
   const { updateFileContent, saveFile, openFiles } = useEditorStore();
   const [content, setContent] = useState(initialContent);
+  const [selectedLanguage, setSelectedLanguage] = useState<string>(() =>
+    inferLanguageFromFilename(fileName, language || 'javascript')
+  );
   const editorRef = useRef<any>(null);
   const monacoRef = useRef<any>(null);
   const activeFile = openFiles.find((f) => f.id === fileId);
@@ -48,13 +57,25 @@ export default function CodeEditor({
     setContent(initialContent);
   }, [initialContent, fileId]);
 
+  useEffect(() => {
+    const inferred = language || inferLanguageFromFilename(fileName, 'javascript');
+    setSelectedLanguage(inferred);
+    onLanguageChange?.(inferred);
+  }, [fileId, fileName, language, onLanguageChange]);
+
+  useEffect(() => {
+    if (editorRef.current && monacoRef.current) {
+      const model = editorRef.current.getModel();
+      if (model) {
+        monacoRef.current.editor.setModelLanguage(model, selectedLanguage);
+      }
+    }
+  }, [selectedLanguage]);
+
   const handleEditorChange = (value: string | undefined) => {
     if (value !== undefined) {
       setContent(value);
-      // Only update store if not in collaborative mode
-      if (connectionStatus !== 'connected' || !currentRoomId) {
-        updateFileContent(fileId, value);
-      }
+      updateFileContent(fileId, value);
     }
   };
 
@@ -75,6 +96,9 @@ export default function CodeEditor({
   const handleEditorMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
     monacoRef.current = monaco;
+
+    // Register language-specific snippets (including HTML '!' boilerplate)
+    registerLanguageSnippets(monaco);
     
     // Add keyboard shortcut for save (Ctrl+S / Cmd+S)
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
@@ -125,6 +149,21 @@ export default function CodeEditor({
           {isSaving && <span className="text-xs text-blue-600">Saving...</span>}
         </div>
         <div className="flex items-center gap-2">
+          <select
+            value={selectedLanguage}
+            onChange={(e) => {
+              setSelectedLanguage(e.target.value);
+              onLanguageChange?.(e.target.value);
+            }}
+            aria-label="Editor language"
+            className="rounded-md border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 focus:border-indigo-500 focus:outline-none"
+          >
+            {EDITOR_LANGUAGES.map((lang) => (
+              <option key={lang.value} value={lang.value}>
+                {lang.label}
+              </option>
+            ))}
+          </select>
           {isCollaborative && participants.length > 0 && (
             <div className="flex items-center gap-1 text-xs text-gray-600">
               <Wifi className="h-3 w-3" />
@@ -139,11 +178,11 @@ export default function CodeEditor({
       </div>
 
       {/* Monaco Editor */}
-      <div className="flex-1 flex">
-        <div className="flex-1">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="min-w-0 flex-1 overflow-hidden">
           <Editor
             height="100%"
-            language={language}
+            language={selectedLanguage}
             value={content}
             onChange={handleEditorChange}
             onMount={handleEditorMount}
@@ -158,16 +197,16 @@ export default function CodeEditor({
               automaticLayout: true,
               tabSize: 2,
               wordWrap: 'on',
+              quickSuggestions: { other: true, comments: false, strings: true },
+              suggestOnTriggerCharacters: true,
+              acceptSuggestionOnEnter: 'on',
+              tabCompletion: 'on',
+              snippetSuggestions: 'top',
+              autoClosingBrackets: 'always',
+              autoClosingQuotes: 'always',
             }}
           />
         </div>
-        
-        {/* Participant sidebar */}
-        {isCollaborative && participants.length > 0 && (
-          <div className="w-64 border-l border-gray-200 bg-gray-50 p-3 overflow-y-auto">
-            <ParticipantList />
-          </div>
-        )}
       </div>
     </div>
   );

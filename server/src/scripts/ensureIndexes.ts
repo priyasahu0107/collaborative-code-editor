@@ -26,7 +26,7 @@ const INDEX_DEFINITIONS = {
     { key: { projectId: 1, type: 1 }, options: { name: 'files_projectId_type_idx' } },
     { key: { ownerId: 1, projectId: 1 }, options: { name: 'files_ownerId_projectId_idx' } },
   ],
-  projectMembers: [
+  projectmembers: [
     { key: { projectId: 1, userId: 1 }, options: { unique: true, name: 'projectMembers_projectId_userId_unique' } },
     { key: { userId: 1 }, options: { name: 'projectMembers_userId_idx' } },
   ],
@@ -56,8 +56,16 @@ async function ensureIndexesForCollection(
   
   for (const index of indexes) {
     try {
-      // Check if index already exists
-      const existingIndexes = await collection.indexes();
+      // Check if index already exists (handle missing collection on fresh DB)
+      let existingIndexes: Array<{ key: Record<string, unknown> }> = [];
+      try {
+        existingIndexes = await collection.indexes();
+      } catch (idxErr: unknown) {
+        const isMissingNs =
+          idxErr instanceof Error &&
+          (idxErr.message.includes('ns does not exist') || (idxErr as { code?: number }).code === 26);
+        if (!isMissingNs) throw idxErr;
+      }
       const indexExists = existingIndexes.some(idx => {
         const idxKey = JSON.stringify(idx.key);
         const targetKey = JSON.stringify(index.key);

@@ -16,9 +16,11 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Load .env.local (taking precedence) and .env from server root (two levels up from config/)
-dotenv.config({ path: path.resolve(__dirname, '../../.env.local') });
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+// Load .env.local (taking precedence) and .env from server root when not running tests
+if (process.env['NODE_ENV'] !== 'test') {
+  dotenv.config({ path: path.resolve(__dirname, '../../.env.local') });
+  dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+}
 
 // Transform empty strings to undefined for optional fields
 const preprocessSchema = z.object({

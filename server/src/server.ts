@@ -181,7 +181,7 @@ function setupProcessHandlers(): void {
 }
 
 // Start the server (only when this file is executed directly)
-const argv1 = process.argv[1];
+const argv1 = process.argv[1]?.replace(/\\/g, '/');
 const isMainModule =
   argv1 !== undefined &&
   (argv1.endsWith('/server.ts') || argv1.endsWith('/server.js'));

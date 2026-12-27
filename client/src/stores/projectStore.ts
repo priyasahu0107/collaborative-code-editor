@@ -78,6 +78,9 @@ export const useProjectStore = create<ProjectState>((set) => ({
       const newProject = response.data;
       set((state) => ({
         projects: [newProject, ...state.projects],
+        pagination: state.pagination
+          ? { ...state.pagination, total: state.pagination.total + 1 }
+          : state.pagination,
         isLoading: false,
       }));
       return newProject;
@@ -120,6 +123,9 @@ export const useProjectStore = create<ProjectState>((set) => ({
       await projectService.deleteProject(projectId);
       set((state) => ({
         projects: state.projects.filter((p) => p.id !== projectId),
+        pagination: state.pagination
+          ? { ...state.pagination, total: Math.max(0, state.pagination.total - 1) }
+          : state.pagination,
         currentProject:
           state.currentProject?.id === projectId ? null : state.currentProject,
         isLoading: false,

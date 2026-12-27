@@ -54,7 +54,6 @@ const projectMemberSchema = new Schema<IProjectMember>(
       type: Schema.Types.ObjectId,
       ref: 'User',
       required: [true, 'User ID is required'],
-      index: true,
     },
     role: {
       type: String,

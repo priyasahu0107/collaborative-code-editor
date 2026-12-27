@@ -96,9 +96,9 @@ const userSchema = new Schema<IUser>(
 );
 
 /**
- * Pre-save hook: Hash password before saving.
+ * Pre-validate hook: Hash password before validation/saving.
  */
-userSchema.pre('save', async function (next) {
+userSchema.pre('validate', async function (next) {
   // Only hash if password was modified
   if (!this.isModified('passwordHash')) {
     return next();

@@ -18,10 +18,14 @@ api.interceptors.response.use(
       // Server responded with error
       const apiError = error.response.data;
       
-      // Handle 401 Unauthorized - redirect to login
+      // Handle 401 Unauthorized - avoid hard reload on auth check or auth pages
       if (error.response.status === 401) {
-        // Check if we're not already on login page
-        if (!window.location.pathname.includes('/login')) {
+        const requestUrl = error.config?.url || '';
+        const isAuthCheck = requestUrl.includes('/api/v1/auth/me');
+        const isAuthPage =
+          window.location.pathname.includes('/login') ||
+          window.location.pathname.includes('/register');
+        if (!isAuthCheck && !isAuthPage) {
           window.location.href = '/login';
         }
       }
